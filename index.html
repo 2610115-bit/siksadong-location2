@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>식사동 카페 입지 분석</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--navy:#14243a;--blue:#2463eb;--mint:#0e9f87;--bg:#f3f6fb;--ink:#172334;--muted:#64748b;--line:#dce3ed}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+header{background:linear-gradient(120deg,#14243a,#23466c);color:white;padding:22px max(16px,calc((100% - 1440px)/2));}
+header h1{font-size:23px;margin:0 0 7px}header p{margin:0;color:#d5e2f2;font-size:13px;line-height:1.6}
+.wrap{max-width:1440px;margin:0 auto;padding:16px}
+.notice{background:#fff8e7;border:1px solid #f0d99b;color:#765414;border-radius:10px;padding:11px 13px;font-size:12px;line-height:1.55;margin-bottom:14px}
+.layout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:14px;align-items:start}
+.panel,.mapbox,.graphbox{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 14px #20344c0a}
+.panel{padding:15px}.section{padding:0 0 15px;margin-bottom:15px;border-bottom:1px solid var(--line)}.section:last-child{border:0;margin:0;padding:0}
+h2{font-size:15px;margin:0 0 11px}.sub{font-size:12px;color:var(--muted);line-height:1.55;margin:-4px 0 10px}
+label{font-size:12px;font-weight:700;display:block;margin:9px 0 5px}
+input,select,button{font:inherit}input,select{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:13px;background:white;color:var(--ink)}
+button{border:0;border-radius:8px;background:var(--blue);color:white;padding:10px 12px;font-weight:700;font-size:13px;cursor:pointer}
+button.secondary{background:#eaf0f8;color:#24415f}button.dark{background:#24384f}button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:7px}.row>*{min-width:0;flex:1}.smallbtn{padding:9px 10px;white-space:nowrap}
+.status{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5;min-height:18px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}.pill{background:#edf3fb;border-radius:20px;padding:5px 9px;font-size:11px;color:#36516f}
+#map{height:540px;border-radius:13px;z-index:1}.mapbox{padding:10px}.maphead{display:flex;justify-content:space-between;align-items:center;padding:2px 3px 9px;gap:8px}.maphead strong{font-size:14px}.maphead span{font-size:11px;color:var(--muted)}
+.mainright{display:grid;gap:14px}.graphs{display:grid;grid-template-columns:1fr 1fr;gap:14px}.graphbox{padding:13px;min-width:0}.graphbox h2{margin-bottom:5px}.graphdesc{font-size:11px;color:var(--muted);margin-bottom:8px}
+canvas{width:100%;height:300px;display:block;background:#fbfdff;border:1px solid #e7edf5;border-radius:9px;touch-action:pan-y}
+.result-list{display:grid;gap:8px}.candidate{border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer}.candidate.active{border:2px solid var(--blue);background:#f5f8ff;padding:9px}.candidate-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.candidate b{font-size:13px}.score{font-weight:800;color:var(--blue);font-size:13px}.candidate p{font-size:11px;color:var(--muted);margin:6px 0 0;line-height:1.5}
+.target-list{display:grid;gap:6px;margin-top:8px}.target{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f7f9fc;border-radius:8px;padding:8px;font-size:12px}.target small{color:var(--muted)}.target button{padding:5px 8px;background:#e7edf5;color:#334155}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);padding:8px 3px 2px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.eq{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#f1f5fb;padding:9px;border-radius:8px;font-size:12px;overflow-wrap:anywhere;margin-top:7px}
+.metric{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:9px}.metric div{background:#f5f8fc;padding:9px;border-radius:8px}.metric strong{display:block;font-size:16px}.metric span{font-size:10px;color:var(--muted)}
+footer{font-size:11px;color:var(--muted);line-height:1.6;padding:14px 3px}
+.leaflet-popup-content{font-size:12px;line-height:1.5}
+@media(max-width:950px){.layout{grid-template-columns:1fr}.panel{order:2}.mainright{order:1}#map{height:430px}.graphs{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.wrap{padding:10px}.graphs{grid-template-columns:1fr}#map{height:390px}.graphbox canvas{height:280px}header{padding:18px 15px}header h1{font-size:20px}}
+</style>
+</head>
+<body>
+<header><h1>식사동 카페 입지 분석 시스템</h1><p>실제 지도 · 좌표평면 · 거리 공식 · 원의 방정식으로 카페 후보 입지를 비교합니다.</p></header>
+<div class="wrap">
+<div class="notice"><b>분석 안내</b>　추천 후보지는 입력한 타겟과 지도에서 확인되는 기존 카페를 바탕으로 계산한 분석용 지점입니다. 실제 공실 여부, 임대료, 매출, 유동 인구를 보증하지 않습니다. 지도와 장소 검색에는 인터넷 연결이 필요합니다.</div>
+<div class="layout">
+<aside class="panel">
+ <div class="section">
+  <h2>① 분석 기준점 설정</h2>
+  <p class="sub">지도에서 기준점을 한 번 누르면 그 위치가 원점 (0, 0)이 됩니다. 동쪽은 +X, 북쪽은 +Y입니다.</p>
+  <button id="originMode" class="secondary" style="width:100%">지도에서 원점 지정하기</button>
+  <div class="status" id="originStatus">원점을 지정해 주세요. 시작 위치는 식사동 중심 부근입니다.</div>
+ </div>
+ <div class="section">
+  <h2>② 분석할 타겟 추가</h2>
+  <p class="sub">학교, 아파트, 학원, 공원 등 장소명을 검색하고 결과를 선택하세요. 선택한 장소가 좌표와 거리 계산에 반영됩니다.</p>
+  <label for="placeSearch">타겟 장소 검색</label>
+  <div class="row"><input id="placeSearch" placeholder="예: 일산양일중학교"><button id="searchBtn" class="smallbtn">검색</button></div>
+  <label for="mapTargetName">지도에서 찍을 타겟 이름 (선택)</label>
+  <input id="mapTargetName" placeholder="예: 주변 아파트 / 학교 / 상가">
+  <button id="targetMode" class="secondary" style="width:100%;margin-top:8px">지도에서 타겟 여러 곳 추가하기</button>
+  <div id="searchResults" class="status"></div>
+  <div id="targets" class="target-list"></div>
+  <div class="pills" style="margin-top:8px"><span class="pill">학교</span><span class="pill">아파트</span><span class="pill">학원</span><span class="pill">기타 생활시설</span></div>
+ </div>
+ <div class="section">
+  <h2>③ 분석 조건</h2>
+  <label for="radius">후보지별 분석 반경</label>
+  <div class="row"><input id="radius" type="range" min="200" max="1000" step="50" value="500"><div style="flex:0 0 75px;text-align:right;font-weight:800;padding-top:7px" id="radiusText">500m</div></div>
+  <label for="weight">타겟 접근성 반영 정도</label>
+  <select id="weight"><option value="balanced">균형형 (기본)</option><option value="near">타겟 접근성 우선</option><option value="competition">경쟁 카페 회피 우선</option></select>
+  <button id="analyzeBtn" style="width:100%;margin-top:11px">카페 입지 후보 분석하기</button>
+  <div class="status" id="analysisStatus">원점과 타겟을 설정한 뒤 분석을 실행하세요.</div>
+ </div>
+ <div class="section">
+  <h2>④ 자동 추천 후보지</h2>
+  <p class="sub">타겟 접근성과 기존 카페와의 거리 등을 반영해 후보 위치를 계산합니다. 후보를 누르면 지도와 좌표평면에서 함께 강조됩니다.</p>
+  <div id="candidateList" class="result-list"><div class="status">아직 분석 결과가 없습니다.</div></div>
+ </div>
+ <div class="section">
+  <h2>⑤ 선택 후보지의 수학 정보</h2>
+  <div id="mathInfo" class="status">추천 후보지를 선택하면 좌표와 원의 방정식이 표시됩니다.</div>
+ </div>
+</aside>
+<main class="mainright">
+ <div class="mapbox">
+  <div class="maphead"><strong>식사동 실제 지도</strong><span>지도 클릭: 원점 지정 모드에서만 원점 변경</span></div>
+  <div id="map"></div>
+  <div class="legend"><span><i class="dot" style="background:#e23b3b"></i>원점</span><span><i class="dot" style="background:#2563eb"></i>타겟</span><span><i class="dot" style="background:#0e9f87"></i>추천 후보지</span><span><i class="dot" style="background:#e58a18"></i>기존 카페</span><span>파란 원: 분석 반경</span></div>
+ </div>
+ <div class="graphs">
+  <div class="graphbox"><h2>원점 기준 좌표평면</h2><div class="graphdesc">실제 거리(m)를 단위로 변환해 타겟과 후보지를 표시합니다.</div><canvas id="plane" width="600" height="420"></canvas></div>
+  <div class="graphbox"><h2>추천 후보지의 원의 방정식</h2><div class="graphdesc">선택한 후보지를 중심으로 지도와 동일한 반경을 나타냅니다.</div><canvas id="circleGraph" width="600" height="420"></canvas><div id="equation" class="eq">후보지를 선택하면 방정식이 표시됩니다.</div></div>
+ </div>
+ <footer>좌표 계산은 지리 좌표를 원점 주변의 동·북 방향 평면 좌표(m)로 근사한 값입니다. 직선거리는 도로 이동거리와 다릅니다. 원은 후보지 중심의 반경 범위를 나타내며, 실제 상권 경계나 고객 이동 범위를 확정하는 것은 아닙니다. 지도 데이터 © OpenStreetMap contributors.</footer>
+</main>
+</div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const initial=[37.6778,126.8156];
+let map, origin=null, originMarker=null, originCircle=null, originPick=false, targetPick=false, mapTargetCount=0;
+let targets=[], targetLayers=[], cafes=[], cafeLayers=[], candidates=[], candidateLayers=[], selected=-1, searchMarkers=[];
+const radiusEl=$('radius');
+function setStatus(id,msg){$(id).textContent=msg}
+function initMap(){
+ if(!window.L){setStatus('analysisStatus','지도 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.');$('map').innerHTML='<div style="padding:25px;color:#a33">지도를 불러오지 못했습니다. 인터넷 연결 또는 지도 라이브러리 접근을 확인해 주세요.</div>';return}
+ map=L.map('map',{zoomControl:true}).setView(initial,15);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors',subdomains:'abc'}).addTo(map);
+ map.on('click',e=>{
+  if(originPick){
+   setOrigin(e.latlng);originPick=false;$('originMode').textContent='지도에서 원점 다시 지정하기';
+   $('targetMode').classList.remove('dark');return;
+  }
+  if(targetPick){addMapTarget(e.latlng);}
+ });
+ setTimeout(()=>map.invalidateSize(),300);
+}
+function setOrigin(ll){
+ origin={lat:ll.lat,lng:ll.lng};
+ if(originMarker)map.removeLayer(originMarker);
+ originMarker=L.marker(ll).addTo(map).bindPopup('분석 원점 (0, 0)').openPopup();
+ if(originCircle)map.removeLayer(originCircle);
+ originCircle=L.circle(ll,{radius:8,color:'#e23b3b',fillColor:'#e23b3b',fillOpacity:.9,weight:2}).addTo(map);
+ setStatus('originStatus',`원점 설정 완료: ${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)} (0, 0)`);
+ drawGraphs(); updateTargetList(); candidates=[];selected=-1;renderCandidates();renderMath();
+}
+function toXY(lat,lng){
+ if(!origin)return{x:0,y:0};
+ const R=6371000, rad=Math.PI/180;
+ const y=(lat-origin.lat)*rad*R;
+ const x=(lng-origin.lng)*rad*R*Math.cos(origin.lat*rad);
+ return{x,y};
+}
+function fromXY(x,y){
+ const R=6371000,rad=180/Math.PI;
+ return L.latLng(origin.lat+y/R*rad,origin.lng+x/(R*Math.cos(origin.lat*Math.PI/180))*rad);
+}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+async function geocode(q){
+ const url='https://nominatim.openstreetmap.org/search?format=jsonv2&country=kr&limit=7&q='+encodeURIComponent(q+' 식사동 고양시');
+ const r=await fetch(url,{headers:{'Accept-Language':'ko'}});if(!r.ok)throw new Error('검색 서버 응답 오류');return await r.json();
+}
+$('originMode').onclick=()=>{
+ originPick=true;targetPick=false;
+ $('originMode').textContent='지도의 원점을 선택하세요';
+ $('targetMode').textContent='지도에서 타겟 여러 곳 추가하기';
+ $('targetMode').classList.remove('dark');
+ setStatus('originStatus','지도의 원하는 위치를 눌러 원점을 지정하세요.');
+};
+$('targetMode').onclick=()=>{
+ targetPick=!targetPick;originPick=false;
+ $('originMode').textContent='지도에서 원점 지정하기';
+ $('targetMode').textContent=targetPick?'타겟 추가 모드 켜짐 · 지도에서 계속 누르기':'지도에서 타겟 여러 곳 추가하기';
+ $('targetMode').classList.toggle('dark',targetPick);
+ setStatus('searchResults',targetPick?'지도를 누를 때마다 타겟이 하나씩 추가됩니다. 여러 곳을 연속으로 선택할 수 있어요.':'지도 타겟 선택 모드를 종료했습니다.');
+};
+function addMapTarget(ll){
+ mapTargetCount++;
+ const label=$('mapTargetName').value.trim()||`지도에서 선택한 타겟 ${mapTargetCount}`;
+ const fake={lat:String(ll.lat),lon:String(ll.lng),name:label,display_name:`지도에서 직접 선택 · ${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}`};
+ addTarget(fake);
+ setStatus('searchResults',`'${label}' 타겟을 추가했습니다. 계속 지도에서 다른 위치를 눌러 추가할 수 있습니다.`);
+}
+$('searchBtn').onclick=doSearch;
+$('placeSearch').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch()});
+async function doSearch(){
+ const q=$('placeSearch').value.trim();if(!q)return setStatus('searchResults','장소 이름을 입력해 주세요.');
+ $('searchBtn').disabled=true;setStatus('searchResults','장소를 검색하고 있습니다…');
+ try{
+  const data=await geocode(q);const box=$('searchResults');box.innerHTML='';
+  if(!data.length){box.textContent='검색 결과가 없습니다. 장소명을 조금 더 구체적으로 입력해 주세요.';return}
+  data.forEach((p,i)=>{
+   const b=document.createElement('button');b.className='secondary';b.style='display:block;width:100%;text-align:left;margin:5px 0;white-space:normal';
+   b.textContent=(p.name||q)+' — '+(p.display_name||'').split(',').slice(0,3).join(',');
+   b.onclick=()=>addTarget(p);box.appendChild(b);
+  });
+ }catch(e){setStatus('searchResults','검색에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.')}
+ finally{$('searchBtn').disabled=false}
+}
+function addTarget(p){
+ const lat=Number(p.lat),lng=Number(p.lon);
+ if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
+ if(targets.some(t=>Math.abs(t.lat-lat)<.0001&&Math.abs(t.lng-lng)<.0001)){setStatus('searchResults','이미 추가된 장소입니다.');return}
+ const t={name:p.name||p.display_name.split(',')[0],lat,lng,display:p.display_name};
+ targets.push(t);
+ const marker=L.marker([lat,lng]).addTo(map).bindPopup('타겟: '+t.name);
+ targetLayers.push(marker);map.setView([lat,lng],Math.max(map.getZoom(),15));
+ $('searchResults').innerHTML='타겟이 추가되었습니다.';
+ updateTargetList();drawGraphs();candidates=[];selected=-1;renderCandidates();renderMath();
+}
+function updateTargetList(){
+ const el=$('targets');el.innerHTML='';
+ targets.forEach((t,i)=>{
+  const xy=origin?toXY(t.lat,t.lng):null,d=origin?Math.hypot(xy.x,xy.y):null;
+  const div=document.createElement('div');div.className='target';
+  const left=document.createElement('div');left.innerHTML='<b></b><br><small></small>';left.querySelector('b').textContent=t.name;left.querySelector('small').textContent=origin?`(${xy.x.toFixed(0)}, ${xy.y.toFixed(0)})m · 직선거리 ${d.toFixed(0)}m`:'원점 설정 후 좌표 계산';
+  const del=document.createElement('button');del.textContent='삭제';del.onclick=()=>{targets.splice(i,1);map.removeLayer(targetLayers[i]);targetLayers.splice(i,1);updateTargetList();drawGraphs();candidates=[];selected=-1;renderCandidates();renderMath()};
+  div.append(left,del);el.appendChild(div);
+ });
+}
+$('radius').oninput=()=>{$('radiusText').textContent=radiusEl.value+'m';if(selected>=0){renderMath();drawGraphs();drawMapCandidates()}};
+$('weight').onchange=()=>{if(origin&&targets.length)runAnalysis()};
+$('analyzeBtn').onclick=runAnalysis;
+async function loadCafes(){
+ if(!origin)return [];
+ const bounds=map.getBounds(),s=bounds.getSouth(),w=bounds.getWest(),n=bounds.getNorth(),e=bounds.getEast();
+ const query=`[out:json][timeout:20];(node["amenity"="cafe"](${s},${w},${n},${e});way["amenity"="cafe"](${s},${w},${n},${e});relation["amenity"="cafe"](${s},${w},${n},${e}););out center tags;`;
+ const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+ for(const endpoint of endpoints){
+  try{const r=await fetch(endpoint,{method:'POST',body:'data='+encodeURIComponent(query)});if(!r.ok)continue;const j=await r.json();return j.elements.map(x=>({lat:x.lat??x.center?.lat,lng:x.lon??x.center?.lon,name:x.tags?.name||'이름 미등록 카페'})).filter(x=>Number.isFinite(x.lat)&&Number.isFinite(x.lng))}
+  catch(e){}
+ }
+ return null;
+}
+function clearCafeLayers(){cafeLayers.forEach(l=>map.removeLayer(l));cafeLayers=[]}
+function addCafeLayers(){
+ clearCafeLayers();
+ cafes.forEach(c=>{const m=L.circleMarker([c.lat,c.lng],{radius:5,color:'#c77712',fillColor:'#f3a32b',fillOpacity:.9,weight:1}).addTo(map).bindPopup('기존 카페: '+c.name);cafeLayers.push(m)});
+}
+function generateCandidates(){
+ const pts=targets.map(t=>toXY(t.lat,t.lng));
+ if(!pts.length)return [];
+ const modes=$('weight').value;
+ // Generate a deterministic grid around target centroid; reject points too close to mapped existing cafes.
+ const cx=pts.reduce((a,p)=>a+p.x,0)/pts.length,cy=pts.reduce((a,p)=>a+p.y,0)/pts.length;
+ const step=180,offsets=[];
+ for(let ix=-5;ix<=5;ix++)for(let iy=-5;iy<=5;iy++)offsets.push([cx+ix*step,cy+iy*step]);
+ const cafeXY=cafes.map(c=>toXY(c.lat,c.lng));
+ const result=offsets.map(([x,y])=>{
+  const distances=pts.map(p=>dist({x,y},p));
+  const avg=distances.reduce((a,b)=>a+b,0)/distances.length;
+  const near=distances.filter(d=>d<=Number(radiusEl.value)).length;
+  const nearestCafe=cafeXY.length?Math.min(...cafeXY.map(c=>dist({x,y},c))):null;
+  const access=Math.exp(-avg/900);
+  const coverage=near/pts.length;
+  const competition=nearestCafe===null?0.5:Math.min(nearestCafe/500,1);
+  let raw=modes==='near'?.65*access+.25*coverage+.10*competition:
+          modes==='competition'?.35*access+.25*coverage+.40*competition:
+          .45*access+.35*coverage+.20*competition;
+  return{x,y,avg,near,nearestCafe,score:raw*100,coverage};
+ }).filter(c=>!cafeXY.length||c.nearestCafe>100)
+ .sort((a,b)=>b.score-a.score);
+ // De-duplicate nearby high-scoring points so recommendations are spatially distinct.
+ const chosen=[];for(const c of result){if(chosen.every(o=>dist(o,c)>300)){chosen.push(c);if(chosen.length===5)break}}
+ return chosen.map((c,i)=>({...c,id:i+1,ll:fromXY(c.x,c.y)}));
+}
+async function runAnalysis(){
+ if(!origin)return setStatus('analysisStatus','먼저 원점을 설정해 주세요.');
+ if(!targets.length)return setStatus('analysisStatus','타겟 장소를 한 곳 이상 추가해 주세요.');
+ $('analyzeBtn').disabled=true;setStatus('analysisStatus','주변 카페 데이터를 확인하고 후보지를 계산하고 있습니다…');
+ try{
+  const found=await loadCafes();
+  if(found===null){cafes=[];setStatus('analysisStatus','기존 카페 데이터를 불러오지 못했습니다. 타겟 접근성 중심으로 분석합니다.')}
+  else{cafes=found;addCafeLayers();setStatus('analysisStatus',`주변 지도에서 기존 카페 ${cafes.length}곳을 확인했습니다. 후보지 점수를 계산했습니다.`)}
+  candidates=generateCandidates();selected=candidates.length?0:-1;
+  renderCandidates();drawMapCandidates();renderMath();drawGraphs();
+  if(!candidates.length)setStatus('analysisStatus','후보지를 계산하지 못했습니다. 타겟을 추가하거나 원점을 다시 설정해 주세요.');
+ }catch(e){setStatus('analysisStatus','분석 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.')}
+ finally{$('analyzeBtn').disabled=false}
+}
+function renderCandidates(){
+ const el=$('candidateList');el.innerHTML='';
+ if(!candidates.length){el.textContent='분석 결과가 없습니다.';return}
+ candidates.forEach((c,i)=>{
+  const d=document.createElement('div');d.className='candidate'+(i===selected?' active':'');
+  d.innerHTML=`<div class="candidate-top"><b>추천 후보지 ${i+1}</b><span class="score">${c.score.toFixed(1)}점</span></div><p>타겟 평균 직선거리 ${c.avg.toFixed(0)}m · 반경 내 타겟 ${c.near}/${targets.length}곳<br>기존 카페와의 최단거리 ${c.nearestCafe===null?'자료 없음':Math.round(c.nearestCafe)+'m'}</p>`;
+  d.onclick=()=>selectCandidate(i);el.appendChild(d);
+ });
+}
+function selectCandidate(i){selected=i;renderCandidates();drawMapCandidates();renderMath();drawGraphs()}
+function drawMapCandidates(){
+ candidateLayers.forEach(l=>map.removeLayer(l));candidateLayers=[];
+ candidates.forEach((c,i)=>{
+  const marker=L.circleMarker(c.ll,{radius:i===selected?10:7,color:i===selected?'#113eac':'#087d6d',fillColor:i===selected?'#2563eb':'#0e9f87',fillOpacity:1,weight:2}).addTo(map).bindPopup(`추천 후보지 ${i+1}<br>점수 ${c.score.toFixed(1)}점`);
+  marker.on('click',()=>selectCandidate(i));candidateLayers.push(marker);
+ });
+ if(selected>=0){
+  const c=candidates[selected],r=Number(radiusEl.value);
+  const circle=L.circle(c.ll,{radius:r,color:'#2563eb',weight:2,fillColor:'#3b82f6',fillOpacity:.10}).addTo(map);candidateLayers.push(circle);
+  map.panTo(c.ll);
+ }
+}
+function renderMath(){
+ const el=$('mathInfo'),eq=$('equation');
+ if(selected<0||!candidates[selected]){el.textContent='추천 후보지를 선택하면 좌표와 원의 방정식이 표시됩니다.';eq.textContent='후보지를 선택하면 방정식이 표시됩니다.';return}
+ const c=candidates[selected],r=Number(radiusEl.value),h=c.x,k=c.y;
+ const fmt=v=>Math.abs(v)<.5?'0':v.toFixed(0);
+ const equation=`(x − (${fmt(h)}))² + (y − (${fmt(k)}))² = ${r}²`;
+ eq.textContent=equation;
+ el.innerHTML=`<div class="metric"><div><strong>${fmt(h)}m</strong><span>중심 x좌표</span></div><div><strong>${fmt(k)}m</strong><span>중심 y좌표</span></div><div><strong>${r}m</strong><span>반경</span></div></div><div class="eq">${equation}</div><p class="sub" style="margin:8px 0 0">원의 중심은 원점에서 동쪽 ${fmt(h)}m, 북쪽 ${fmt(k)}m 위치입니다. 이 원 안에 포함되는 타겟 수는 ${c.near}/${targets.length}곳입니다.</p>`;
+}
+function drawGraphs(){
+ drawPlane();drawCircle();
+}
+function drawPlane(){
+ const cv=$('plane'),ctx=cv.getContext('2d'),w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
+ const all=targets.map(t=>toXY(t.lat,t.lng));if(candidates.length)all.push(...candidates.map(c=>({x:c.x,y:c.y})));all.push({x:0,y:0});
+ let extent=Math.max(500,...all.flatMap(p=>[Math.abs(p.x),Math.abs(p.y)]))+250;extent=Math.ceil(extent/250)*250;
+ const scale=Math.min((w-90)/(2*extent),(h-70)/(2*extent)),ox=w/2,oy=h/2;
+ ctx.strokeStyle='#e8edf4';ctx.lineWidth=1;
+ for(let v=-extent;v<=extent;v+=250){let x=ox+v*scale,y=oy-v*scale;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+ ctx.strokeStyle='#334155';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(30,oy);ctx.lineTo(w-20,oy);ctx.moveTo(ox,h-20);ctx.lineTo(ox,20);ctx.stroke();
+ ctx.fillStyle='#334155';ctx.font='13px sans-serif';ctx.fillText('X (동쪽, m)',w-100,oy-10);ctx.fillText('Y (북쪽, m)',ox+9,25);ctx.fillText('0',ox+7,oy+16);
+ function point(x,y,color,label){let px=ox+x*scale,py=oy-y*scale;ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,6,0,Math.PI*2);ctx.fill();ctx.font='12px sans-serif';ctx.fillText(label,px+8,py-8)}
+ point(0,0,'#e23b3b','원점');
+ targets.forEach((t,i)=>{let p=toXY(t.lat,t.lng);point(p.x,p.y,'#2563eb',t.name.length>9?t.name.slice(0,9)+'…':t.name)});
+ candidates.forEach((c,i)=>point(c.x,c.y,i===selected?'#0e9f87':'#75b9ad','후보'+(i+1)));
+ ctx.fillStyle='#64748b';ctx.font='10px sans-serif';ctx.fillText(`현재 표시 범위: ±${extent}m`,10,h-10);
+}
+function drawCircle(){
+ const cv=$('circleGraph'),ctx=cv.getContext('2d'),w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
+ if(selected<0||!candidates[selected]){ctx.fillStyle='#64748b';ctx.font='16px sans-serif';ctx.fillText('추천 후보지를 선택하세요.',175,210);return}
+ const c=candidates[selected],r=Number(radiusEl.value),extent=Math.max(800,Math.abs(c.x)+r+200,Math.abs(c.y)+r+200);
+ const scale=Math.min((w-100)/(2*extent),(h-90)/(2*extent)),ox=w/2,oy=h/2;
+ ctx.strokeStyle='#e8edf4';ctx.lineWidth=1;
+ for(let v=-extent;v<=extent;v+=200){let x=ox+v*scale,y=oy-v*scale;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+ ctx.strokeStyle='#475569';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(25,oy);ctx.lineTo(w-20,oy);ctx.moveTo(ox,h-20);ctx.lineTo(ox,20);ctx.stroke();
+ const cx=ox+c.x*scale,cy=oy-c.y*scale;
+ ctx.beginPath();ctx.arc(cx,cy,r*scale,0,Math.PI*2);ctx.fillStyle='rgba(37,99,235,.10)';ctx.fill();ctx.strokeStyle='#2563eb';ctx.lineWidth=3;ctx.stroke();
+ ctx.fillStyle='#0e9f87';ctx.beginPath();ctx.arc(cx,cy,6,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#334155';ctx.font='12px sans-serif';ctx.fillText('원점 (0,0)',ox+8,oy+17);ctx.fillText(`중심 (${Math.round(c.x)}, ${Math.round(c.y)})`,cx+9,cy-10);ctx.fillText(`반경 ${r}m`,cx+r*scale*.55,cy-r*scale*.72);
+}
+initMap();
+$('radiusText').textContent=radiusEl.value+'m';
+})();
+</script>
+</body>
+</html>
